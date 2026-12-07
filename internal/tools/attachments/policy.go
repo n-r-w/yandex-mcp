@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/n-r-w/yandex-mcp/internal/domain"
@@ -100,15 +101,24 @@ func formatAllowedDirs(allowedDirs []string) string {
 	return strings.Join(normalized, ", ")
 }
 
+// defaultTempDirs returns the deduplicated default temporary directories for the current OS.
+func defaultTempDirs() []string {
+	tempDir := filepath.Clean(os.TempDir())
+	if runtime.GOOS != "windows" && tempDir != unixDefaultTempDir {
+		return []string{tempDir, unixDefaultTempDir}
+	}
+	return []string{tempDir}
+}
+
 // formatDefaultAllowedPaths describes the write scope without a directory allowlist.
 func formatDefaultAllowedPaths(homeDir string) string {
-	tempDir := filepath.Clean(os.TempDir())
+	tempDirs := strings.Join(defaultTempDirs(), ", ")
 	if homeDir == "" {
-		return "within the home directory (excluding home root and hidden top-level directories), or within " + tempDir
+		return "within the home directory (excluding home root and hidden top-level directories), or within " + tempDirs
 	}
 	return fmt.Sprintf(
 		"within %s (excluding %s and hidden top-level directories), or within %s",
-		homeDir, homeDir, tempDir,
+		homeDir, homeDir, tempDirs,
 	)
 }
 
@@ -388,16 +398,25 @@ func buildResolvedPath(existingPath, absPath string) (string, error) {
 	return filepath.Join(resolvedCurrent, rel), nil
 }
 
-// isWithinTempDir reports whether resolved save path is inside system temporary directory.
+// isWithinTempDir reports whether resolved save path is inside an allowed default temporary directory.
 func isWithinTempDir(resolvedPath string) (bool, error) {
-	resolvedTempDir, err := resolvePathForContainment(os.TempDir())
-	if err != nil {
-		return false, err
+	for _, tempDir := range defaultTempDirs() {
+		resolvedTempDir, err := resolvePathForContainment(tempDir)
+		if err != nil {
+			return false, err
+		}
+		if resolvedPath == resolvedTempDir {
+			return false, nil
+		}
+		within, err := isWithinResolvedRoot(resolvedPath, resolvedTempDir)
+		if err != nil {
+			return false, err
+		}
+		if within {
+			return true, nil
+		}
 	}
-	if resolvedPath == resolvedTempDir {
-		return false, nil
-	}
-	return isWithinResolvedRoot(resolvedPath, resolvedTempDir)
+	return false, nil
 }
 
 // isWithinResolvedRoot checks if resolvedPath is inside resolvedRoot.
