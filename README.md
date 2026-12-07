@@ -195,7 +195,7 @@ Token acquisition has two independent settings: where the token is acquired and 
 - `YANDEX_MCP_ATTACH_DIR` (optional)
   * Comma-separated list of **absolute** directories allowed for saving attachments.
   * Fully replaces the default directory rules. When set, only the provided directories (and their subdirectories) are allowed.
-  * Default rule: `save_path` must be inside the system temporary directory (`os.TempDir()`, for example `/tmp`), or inside the user home directory. In the home directory, `save_path` must not point to the home root and must not be within a hidden top-level home subdirectory (for example, `~/.ssh`).
+  * Default rule: `save_path` must be inside the system temporary directory (`os.TempDir()`, and `/tmp` on Unix systems), or inside the user home directory. In the home directory, `save_path` must not point to the home root and must not be within a hidden top-level home subdirectory (for example, `~/.ssh`).
 
 ## Authentication
 
